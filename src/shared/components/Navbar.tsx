@@ -1,10 +1,15 @@
 import Link from "next/link";
+import { createServerClient } from "../lib/supabase/server";
+import { signoutAction } from "@/modules/auth/infrastructure/actions/auth.action";
 
 /**
  * Navbar — Global navigation component.
- * Displays the ProLens logo and user profile placeholder.
+ * Displays the ProLens logo and user profile logic.
  */
-export function Navbar() {
+export async function Navbar() {
+  const supabase = await createServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+
   return (
     <nav className="glass sticky top-0 z-50 border-b border-border">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
@@ -46,7 +51,6 @@ export function Navbar() {
 
         {/* Right side */}
         <div className="flex items-center gap-4">
-          {/* Nav links */}
           <div className="hidden items-center gap-1 sm:flex">
             <Link
               href="/dashboard"
@@ -56,14 +60,31 @@ export function Navbar() {
             </Link>
           </div>
 
-          {/* User Avatar (placeholder) */}
-          <button
-            type="button"
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/20 border border-primary/30 text-sm font-semibold text-primary transition-all duration-200 hover:bg-primary/30 hover:border-primary/50"
-            aria-label="User profile"
-          >
-            S
-          </button>
+          {!user ? (
+            <Link
+              href="/login"
+              className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover transition-colors"
+            >
+              Sign In
+            </Link>
+          ) : (
+            <div className="flex items-center gap-3">
+              <form action={signoutAction}>
+                 <button
+                   className="text-xs text-muted-foreground hover:text-foreground"
+                   type="submit"
+                 >
+                   Log out
+                 </button>
+              </form>
+              <div
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/20 border border-primary/30 text-sm font-semibold text-primary"
+                title={user.email}
+              >
+                {user.email?.[0].toUpperCase() || "U"}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </nav>

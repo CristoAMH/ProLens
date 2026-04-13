@@ -1,12 +1,13 @@
-import { createClient } from "@supabase/supabase-js";
+import { createServerClient as _createServerClient } from "@supabase/ssr";
+import { cookies } from "next/headers";
 
 /**
  * Supabase client for use in Server Components, Server Actions, and Route Handlers.
- *
- * Uses the public anon key with RLS. For admin operations that bypass RLS,
- * you'd use the service_role key instead (not implemented yet).
+ * Implements @supabase/ssr to manage Auth cookies directly.
  */
-export function createServerClient() {
+export async function createServerClient() {
+  const cookieStore = await cookies();
+
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
@@ -17,9 +18,22 @@ export function createServerClient() {
     );
   }
 
-  return createClient(supabaseUrl, supabaseAnonKey, {
-    auth: {
-      persistSession: false,
+  return _createServerClient(supabaseUrl, supabaseAnonKey, {
+    cookies: {
+      getAll() {
+        return cookieStore.getAll();
+      },
+      setAll(cookiesToSet) {
+        try {
+          cookiesToSet.forEach(({ name, value, options }) => {
+            cookieStore.set(name, value, options);
+          });
+        } catch {
+          // The `setAll` method was called from a Server Component.
+          // This can be ignored if you have middleware refreshing
+          // user sessions.
+        }
+      },
     },
   });
 }
