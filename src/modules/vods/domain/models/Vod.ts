@@ -38,6 +38,12 @@ export interface Vod {
   /** Price for the VOD review (in cents to avoid floating point issues) */
   readonly price: number;
 
+  /** Stripe checkout session ID for tracking payments */
+  readonly stripeSessionId: string | null;
+
+  /** Estimated date when the review will be finished by the pro */
+  readonly estimatedDeliveryDate: Date | null;
+
   /** Timestamp when the VOD was created */
   readonly createdAt: Date;
 
@@ -50,3 +56,8 @@ export interface Vod {
  * Excludes auto-generated fields (id, timestamps).
  */
 export type CreateVodData = Omit<Vod, "id" | "createdAt" | "updatedAt">;
+
+/**
+ * Data for updating an existing VOD part by part.
+ */
+export type UpdateVodData = Partial<Omit<Vod, "id" | "createdAt" | "updatedAt" | "studentId" | "videoUrl">>;

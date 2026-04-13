@@ -119,7 +119,13 @@ export function UploadVodCard() {
       setResult(actionResult);
 
       if (actionResult.success) {
-        // Reset form on success
+        // Redirigir a Stripe Checkout si está disponible
+        if (actionResult.data.checkoutUrl) {
+          window.location.href = actionResult.data.checkoutUrl;
+          return;
+        }
+
+        // Reset form on success if no url
         setTimeout(() => {
           setFile(null);
           setPrice("");
