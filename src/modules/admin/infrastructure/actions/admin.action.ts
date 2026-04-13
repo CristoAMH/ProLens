@@ -69,3 +69,25 @@ export async function deleteVodAction(vodId: string, videoUrl: string) {
 
   return dbResult;
 }
+
+export async function assignCoachAction(vodId: string, coachId: string | null) {
+  const adminContext = await requireAdmin();
+  if (!adminContext) {
+    return err("Unauthorized: Superadmin access required.");
+  }
+
+  const vodRepo = new SupabaseVodRepository(adminContext.supabase);
+  
+  // If we assign a coach and it was PENDING_PAYMENT or ASSIGNED, we make sure it stays ASSIGNED until they Review it.
+  const result = await vodRepo.update(vodId, { 
+    coachId: coachId,
+    status: coachId ? "ASSIGNED" as any : "PENDING_PAYMENT" as any // Fallback logic
+  });
+
+  if (result.success) {
+    revalidatePath("/admin/dashboard");
+    revalidatePath("/pro/dashboard");
+  }
+
+  return result;
+}

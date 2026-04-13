@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { Profile } from "@/modules/profiles/domain/models/Profile";
 import type { Vod } from "@/modules/vods/domain/models/Vod";
-import { updateRoleAction, deleteVodAction } from "@/modules/admin/infrastructure/actions/admin.action";
+import { updateRoleAction, deleteVodAction, assignCoachAction } from "@/modules/admin/infrastructure/actions/admin.action";
 
 export default function AdminClientPanel({
   initialProfiles,
@@ -41,6 +41,15 @@ export default function AdminClientPanel({
     const result = await deleteVodAction(vodId, videoUrl);
     if (!result.success) {
       alert(`Error deleting VOD: ${result.error}`);
+    }
+    setIsLoading(false);
+  };
+
+  const handleAssignCoach = async (vodId: string, coachId: string) => {
+    setIsLoading(true);
+    const result = await assignCoachAction(vodId, coachId === "unassigned" ? null : coachId);
+    if (!result.success) {
+      alert(`Error assigning coach: ${result.error}`);
     }
     setIsLoading(false);
   };
@@ -170,16 +179,33 @@ export default function AdminClientPanel({
                           <p className="text-xs font-bold text-foreground mt-2">Price: ${vod.price}</p>
                       </div>
                  
-                 <button 
-                   onClick={() => handleDeleteVod(vod.id, vod.videoUrl)}
-                   disabled={isLoading}
-                   className="mt-4 w-full rounded-lg bg-destructive/10 py-2 text-xs font-semibold text-destructive hover:bg-destructive hover:text-white transition-colors disabled:opacity-50"
-                 >
-                   DELETE PERMANENTLY
-                 </button>
+                 <div className="mt-4 pt-4 border-t border-white/10">
+                   <label className="block text-[10px] font-semibold uppercase text-muted-foreground mb-1">Assign Coach</label>
+                   <select
+                     disabled={isLoading || vod.status === "COMPLETED"} // Lock if it's already done
+                     value={vod.coachId || "unassigned"}
+                     onChange={(e) => handleAssignCoach(vod.id, e.target.value)}
+                     className="w-full rounded-md bg-background border border-border px-2 py-1.5 text-xs outline-none focus:border-primary text-foreground mb-3 disabled:opacity-50"
+                   >
+                     <option value="unassigned">- Unassigned -</option>
+                     {coaches.map(c => (
+                       <option key={c.id} value={c.id}>{c.username} ({c.role})</option>
+                     ))}
+                   </select>
+                   <button 
+                     onClick={() => handleDeleteVod(vod.id, vod.videoUrl)}
+                     disabled={isLoading}
+                     className="w-full rounded-lg bg-destructive/10 py-1.5 text-xs font-semibold text-destructive hover:bg-destructive hover:text-white transition-colors disabled:opacity-50"
+                   >
+                     DELETE VOD
+                   </button>
+                 </div>
                </div>
-            ))}
+              );
+            })
+          )}
           </div>
+        </div>
         )}
       </div>
     </div>

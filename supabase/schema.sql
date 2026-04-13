@@ -107,11 +107,11 @@ CREATE POLICY "Coaches can update assigned VODs"
 
 -- ─── Storage ───
 
--- Create the vods storage bucket (private) with 500MB file size limit
+-- Create the vods storage bucket (public, for video playback) with 500MB file size limit
 INSERT INTO storage.buckets (id, name, public, file_size_limit)
-VALUES ('vods', 'vods', false, 524288000)
+VALUES ('vods', 'vods', true, 524288000)
 ON CONFLICT (id) DO UPDATE 
-SET file_size_limit = 524288000;
+SET public = true, file_size_limit = 524288000;
 
 -- Storage policies: users can upload to their own folder
 CREATE POLICY "Users can upload to own folder"
@@ -165,3 +165,54 @@ DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 CREATE TRIGGER on_auth_user_created
   AFTER INSERT ON auth.users
   FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+
+-- ==========================================
+-- PROLENS REVIEWS MODULE (CANVAS & DUAL AUDIO)
+-- ==========================================
+
+CREATE TABLE reviews (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  vod_id UUID NOT NULL REFERENCES vods(id) ON DELETE CASCADE,
+  coach_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  audio_url TEXT,
+  annotations JSONB NOT NULL DEFAULT '[]'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_reviews_vod_id ON reviews(vod_id);
+
+CREATE TRIGGER set_reviews_updated_at
+  BEFORE UPDATE ON reviews
+  FOR EACH ROW
+  EXECUTE FUNCTION update_updated_at_column();
+
+ALTER TABLE reviews ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Anyone can view reviews"
+  ON reviews FOR SELECT
+  USING (true);
+
+CREATE POLICY "Coaches can create reviews"
+  ON reviews FOR INSERT
+  WITH CHECK (auth.uid() = coach_id);
+
+CREATE POLICY "Coaches can update own reviews"
+  ON reviews FOR UPDATE
+  USING (auth.uid() = coach_id);
+
+-- Create the reviews_audio storage bucket (public for easier playback)
+INSERT INTO storage.buckets (id, name, public, file_size_limit)
+VALUES ('reviews_audio', 'reviews_audio', true, 104857600) -- 100MB max per audio
+ON CONFLICT (id) DO NOTHING;
+
+CREATE POLICY "Coaches can upload audio"
+  ON storage.objects FOR INSERT
+  WITH CHECK (
+    bucket_id = 'reviews_audio'
+    AND (storage.foldername(name))[1] = auth.uid()::TEXT
+  );
+
+CREATE POLICY "Anyone can listen to review audio"
+  ON storage.objects FOR SELECT
+  USING (bucket_id = 'reviews_audio');

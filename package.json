@@ -12,9 +12,12 @@
     "@supabase/ssr": "^0.10.2",
     "@supabase/supabase-js": "^2.49.4",
     "canvas-confetti": "^1.9.4",
+    "konva": "^9.3.6",
+    "lucide-react": "latest",
     "next": "^15.3.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "react-konva": "^19.0.1-1",
     "stripe": "^22.0.1"
   },
   "devDependencies": {

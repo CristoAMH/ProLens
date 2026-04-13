@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { startReviewAction, setEstimatedDateAction } from "@/modules/vods/infrastructure/actions/proVod.action";
 
+import { useRouter } from "next/navigation";
+
 interface ProVodClientCardProps {
   id: string;
   studentId: string;
@@ -14,6 +16,7 @@ export default function ProVodClientCard({ id, studentId, createdAt, status: ini
   const [status, setStatus] = useState(initialStatus);
   const [date, setDate] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const router = useRouter();
 
   const handleStartReview = async () => {
     setIsLoading(true);
@@ -22,6 +25,7 @@ export default function ProVodClientCard({ id, studentId, createdAt, status: ini
     
     if (result.success) {
       setStatus("IN_REVIEW");
+      router.push(`/pro/review/${id}`);
     } else {
       alert(`Error: ${result.error}`);
     }
@@ -78,6 +82,15 @@ export default function ProVodClientCard({ id, studentId, createdAt, status: ini
             className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover shadow-lg shadow-primary/20 disabled:opacity-50"
           >
             Start Review
+          </button>
+        )}
+        
+        {status === "IN_REVIEW" && (
+           <button
+            onClick={() => router.push(`/pro/review/${id}`)}
+            className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover shadow-lg shadow-primary/20"
+          >
+            Enter Room
           </button>
         )}
       </div>

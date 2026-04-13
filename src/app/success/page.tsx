@@ -1,14 +1,25 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import confetti from "canvas-confetti";
+import { useSearchParams } from "next/navigation";
+import { confirmSandboxSessionAction } from "@/modules/payments/infrastructure/actions/sandbox.action";
 
-export default function SuccessPage() {
+function SuccessContent() {
   const [isReady, setIsReady] = useState(false);
+  const searchParams = useSearchParams();
+  const sessionId = searchParams.get("session_id");
 
   useEffect(() => {
+    // 0. Auto-fulfill for local sandboxes without Webhook setup
+    if (sessionId) {
+      confirmSandboxSessionAction(sessionId).catch(console.error);
+    }
+
+    // 1. Mark ready
     setIsReady(true);
+    
     // Fire confetti cascade
     const duration = 3000;
     const animationEnd = Date.now() + duration;
@@ -76,5 +87,13 @@ export default function SuccessPage() {
         </Link>
       </div>
     </div>
+  );
+}
+
+export default function SuccessPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-black" />}>
+      <SuccessContent />
+    </Suspense>
   );
 }
