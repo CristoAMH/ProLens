@@ -6,7 +6,9 @@
 -- ─── Custom Types ───
 
 -- Enum for user roles
-CREATE TYPE user_role AS ENUM ('student', 'pro');
+CREATE TYPE user_role AS ENUM ('student', 'pro', 'admin');
+-- If the type already exists, run this in your editor to upgrade it:
+-- ALTER TYPE user_role ADD VALUE IF NOT EXISTS 'admin';
 
 -- Enum for VOD review status
 CREATE TYPE vod_status AS ENUM (
@@ -36,6 +38,8 @@ CREATE TABLE vods (
   video_url TEXT NOT NULL,
   status vod_status NOT NULL DEFAULT 'PENDING_PAYMENT',
   price DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  stripe_session_id TEXT,
+  estimated_delivery_date TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -103,10 +107,11 @@ CREATE POLICY "Coaches can update assigned VODs"
 
 -- ─── Storage ───
 
--- Create the vods storage bucket (private)
-INSERT INTO storage.buckets (id, name, public)
-VALUES ('vods', 'vods', false)
-ON CONFLICT (id) DO NOTHING;
+-- Create the vods storage bucket (private) with 500MB file size limit
+INSERT INTO storage.buckets (id, name, public, file_size_limit)
+VALUES ('vods', 'vods', false, 524288000)
+ON CONFLICT (id) DO UPDATE 
+SET file_size_limit = 524288000;
 
 -- Storage policies: users can upload to their own folder
 CREATE POLICY "Users can upload to own folder"
@@ -136,3 +141,27 @@ CREATE POLICY "Coaches can read assigned VODs"
       AND v.video_url LIKE '%' || storage.filename(name) || '%'
     )
   );
+
+-- ─── Database Triggers ───
+
+-- Create profile automatically on signup
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS trigger AS $$
+BEGIN
+  INSERT INTO public.profiles (id, email, username, role)
+  VALUES (
+    new.id, 
+    new.email, 
+    -- Generar username a partir del email o id
+    COALESCE(new.raw_user_meta_data->>'username', split_part(new.email, '@', 1) || '_' || substr(new.id::text, 1, 5)),
+    'student' -- Por defecto alumno
+  );
+  RETURN new;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Trigger to call the function after a user is created
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
